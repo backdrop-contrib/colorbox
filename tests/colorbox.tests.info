@@ -3,3 +3,9 @@ name = Colorbox image attributes
 description = Ensures the image alt and title cannot inject keys into the data-cbox-img-attrs JSON, and that the image attribute allowlist is on for new installations only.
 group = Colorbox
 file = colorbox_img_attrs_json.test
+
+[ColorboxDataAttributesSettingTestCase]
+name = Colorbox data attributes setting
+description = Ensures data-cbox-* attributes are restricted on new installations only, and that the status report warns while they are not.
+group = Colorbox
+file = colorbox_data_attributes.test

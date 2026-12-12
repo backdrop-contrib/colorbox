@@ -227,6 +227,9 @@ function _colorbox_doheader() {
   // new installations, existing sites opt in on the settings page.
   $js_settings['imgAttrsAllowlist'] = (bool) $config->get('colorbox_img_attrs_allowlist');
 
+  // Sites updated from earlier versions keep the unrestricted behavior until
+  // they opt in.
+  $js_settings['restrictDataAttributes'] = (bool) $config->get('colorbox_restrict_data_attributes');
 
   // Determine URL path to public files.
   $file_public_path = config_get('system.core', 'file_public_path');

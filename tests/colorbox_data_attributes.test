@@ -1,0 +1,36 @@
+<?php
+/**
+ * @file
+ * Tests the sanitizing of data-cbox-* attributes on Colorbox links.
+ */
+class ColorboxDataAttributesSettingTestCase extends BackdropWebTestCase {
+
+  protected function setUp() {
+    parent::setUp('colorbox');
+  }
+
+  /**
+   * The setting is on for new installations and warns when it is off.
+   */
+  public function testRestrictDataAttributesSetting() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access site reports'));
+    $this->backdropLogin($admin);
+
+    $this->backdropGet('node');
+    $this->assertIdentical($this->backdropSettings['colorbox']['restrictDataAttributes'], TRUE, 'Data attributes are restricted after a new installation.');
+    $this->backdropGet('admin/reports/status');
+    $this->assertNoText('Colorbox data attributes', 'No status report warning while data attributes are restricted.');
+
+    // Emulate an existing site that updated without opting in.
+    config_clear('colorbox.settings', 'colorbox_restrict_data_attributes');
+    $this->backdropGet('node');
+    $this->assertIdentical($this->backdropSettings['colorbox']['restrictDataAttributes'], FALSE, 'Data attributes are not restricted on existing sites.');
+    $this->backdropGet('admin/reports/status');
+    $this->assertText('Colorbox data attributes', 'The status report warns while data attributes are not restricted.');
+
+    $this->backdropPost('admin/config/media/colorbox', array('colorbox_restrict_data_attributes' => 1), t('Save configuration'));
+    $this->backdropGet('node');
+    $this->assertIdentical($this->backdropSettings['colorbox']['restrictDataAttributes'], TRUE, 'Data attributes can be restricted in the settings.');
+  }
+
+}

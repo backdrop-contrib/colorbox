@@ -69,8 +69,17 @@ Backdrop.behaviors.initColorboxLoad = {
           // If a title attribute is supplied, sanitize it.
           var title = $(this).attr('title');
           if (title) {
-            params.title = Drupal.colorbox.sanitizeMarkup(title);
+            params.title = Backdrop.colorbox.sanitizeMarkup(title);
           }
+        }
+        // The library prefers data-cbox-title over the title option.
+        var dataTitle = Backdrop.colorbox.sanitizeDataAttributes(this, settings.colorbox);
+        if (typeof dataTitle !== 'undefined') {
+          params.title = dataTitle;
+        }
+        if (settings.colorbox.restrictDataAttributes) {
+          // Turning off the iframe would load the href as HTML.
+          $(this).removeAttr('data-cbox-iframe');
         }
         $(this).colorbox($.extend({}, settings.colorbox, params));
       });

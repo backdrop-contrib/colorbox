@@ -331,8 +331,15 @@ function colorbox_admin_settings() {
     '#type' => 'radios',
     '#title' => t('Restrict image attributes'),
     '#options' => array(1 => t('On'), 0 => t('Off')),
-    '#default_value' => variable_get('colorbox_img_attrs_allowlist', 0),
+    '#default_value' => config_get('colorbox.settings', 'colorbox_img_attrs_allowlist', 0),
     '#description' => t('If On, the data-cbox-img-attrs attribute of Colorbox links may only set plain image attributes (alt, title, width, height, loading, decoding, referrerpolicy, usemap, longdesc, role and aria-*). Other keys are dropped. If Off, any image property may be set except innerHTML and outerHTML. On is recommended for security and is the default for new installations. Changing this setting clears the page cache; also purge any reverse proxy or CDN cache.'),
+  );
+  $form['colorbox_advanced_settings']['colorbox_restrict_data_attributes'] = array(
+    '#type' => 'radios',
+    '#title' => t('Restrict data attributes'),
+    '#options' => array(1 => t('On'), 0 => t('Off')),
+    '#default_value' => config_get('colorbox.settings', 'colorbox_restrict_data_attributes', 0),
+    '#description' => t('Sanitize the data-cbox-* attributes of Colorbox links that are rendered as HTML, and remove the ones that can run script or turn off image mode. Leave this enabled unless the site relies on HTML in data-cbox-* attributes.'),
   );
   $form['colorbox_advanced_settings']['colorbox_mobile_detect'] = array(
     '#type' => 'radios',

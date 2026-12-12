@@ -13,6 +13,13 @@ Backdrop.behaviors.initColorbox = {
       return;
     }
 
+    // The library opens any element with the cboxElement class on click and
+    // reads its data-cbox-* attributes. Only elements Colorbox was attached to
+    // may keep it, so links in user content cannot skip the sanitizing below.
+    $('.cboxElement', context).filter(function () {
+      return !$.data(this, 'colorbox');
+    }).removeClass('cboxElement');
+
     if (settings.colorbox.mobiledetect && window.matchMedia) {
       // Disable Colorbox for small screens.
       var mq = window.matchMedia("(max-device-width: " + settings.colorbox.mobiledevicewidth + ")");
@@ -45,6 +52,11 @@ Backdrop.behaviors.initColorbox = {
         }
         if (title) {
           extendParams.title = Backdrop.colorbox.sanitizeMarkup(title);
+        }
+        // The library prefers data-cbox-title over the title option.
+        var dataTitle = Backdrop.colorbox.sanitizeDataAttributes(this, settings.colorbox);
+        if (typeof dataTitle !== 'undefined') {
+          extendParams.title = dataTitle;
         }
         $(this).colorbox($.extend({}, settings.colorbox, extendParams));
 
@@ -91,6 +103,92 @@ Backdrop.behaviors.initColorbox = {
 // Create colorbox namespace if it doesn't exist.
 if (!Backdrop.hasOwnProperty('colorbox')) {
   Backdrop.colorbox = {};
+}
+
+/**
+ * Removes or sanitizes the data-cbox-* attributes of a Colorbox link.
+ *
+ * The library reads data-cbox-* attributes before the options passed to it,
+ * so these attributes on links in user content would inject markup. Call this
+ * before attaching Colorbox to the element.
+ *
+ * @param element
+ *   The DOM element Colorbox is attached to.
+ * @param settings
+ *   The Colorbox settings, Backdrop.settings.colorbox.
+ * @return
+ *   The sanitized data-cbox-title, to pass as the title option, or undefined
+ *   when it was not replaced.
+ */
+Backdrop.colorbox.sanitizeDataAttributes = function(element, settings) {
+  var $element = $(element);
+  var title;
+
+  // The library expects functions for these options, a string is passed to
+  // jQuery() as HTML.
+  $element.removeAttr('data-cbox-createimg').removeAttr('data-cbox-createiframe');
+
+  // The inline option passes the href to jQuery(), which parses it as HTML
+  // when it contains "<" (jQuery before 1.9). Inline hrefs are selectors.
+  if (typeof $element.attr('data-cbox-inline') !== 'undefined') {
+    var inlineHref = $element.attr('data-cbox-href');
+    if (typeof inlineHref === 'undefined') {
+      inlineHref = $element.attr('href');
+    }
+    if (inlineHref && inlineHref.indexOf('<') !== -1) {
+      $element.removeAttr('data-cbox-inline');
+    }
+  }
+
+  if (!settings.restrictDataAttributes) {
+    return title;
+  }
+
+  var dataTitle = $element.attr('data-cbox-title');
+  if (typeof dataTitle !== 'undefined') {
+    title = dataTitle ? Backdrop.colorbox.sanitizeMarkup(dataTitle) : '';
+    $element.removeAttr('data-cbox-title');
+  }
+
+  // The photo option must not be turned off to load the href as HTML.
+  $element.removeAttr('data-cbox-photo');
+
+  // iframe-attrs can set any property of the iframe, including srcdoc.
+  $element.removeAttr('data-cbox-iframe-attrs');
+
+  // Sanitize the content and label options that are rendered as HTML.
+  var markupAttrs = [
+    'html',
+    'current',
+    'previous',
+    'next',
+    'close',
+    'slideshowstart',
+    'slideshowstop',
+    'xhrerror',
+    'imgerror'
+  ];
+  $.each(markupAttrs, function(index, name) {
+    var value = $element.attr('data-cbox-' + name);
+    if (typeof value !== 'undefined') {
+      $element.attr('data-cbox-' + name, Backdrop.colorbox.sanitizeMarkup(value));
+    }
+  });
+
+  // Only allow the http and https protocols. Browsers ignore whitespace and
+  // control characters in the scheme, relative URLs have no scheme.
+  $.each(['href', 'data-cbox-href'], function(index, name) {
+    var value = $element.attr(name);
+    if (typeof value === 'undefined') {
+      return;
+    }
+    var scheme = /^([a-z][a-z0-9+.\-]*):/i.exec(value.replace(/[\u0000-\u0020]/g, ''));
+    if (scheme && !/^https?$/i.test(scheme[1])) {
+      $element.removeAttr(name);
+    }
+  });
+
+  return title;
 }
 
 /**
@@ -147,7 +245,7 @@ Backdrop.colorbox.protectCreateImg = function() {
   }
   var createImg = $.colorbox.settings.createImg;
   var protectedCreateImg = function() {
-    var restrict = Drupal.settings.colorbox && Drupal.settings.colorbox.imgAttrsAllowlist;
+    var restrict = Backdrop.settings.colorbox && Backdrop.settings.colorbox.imgAttrsAllowlist;
     var attrs = Backdrop.colorbox.sanitizeImgAttrs(this, restrict);
     if (!restrict) {
       return createImg.apply(this, arguments);

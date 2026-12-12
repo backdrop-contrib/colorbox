@@ -10,6 +10,8 @@
 function colorbox_install() {
   // Restrict data-cbox-img-attrs to plain image attributes on new sites.
   config_set('colorbox.settings', 'colorbox_img_attrs_allowlist', 1);
+  // Sanitize data-cbox-* attributes on new sites.
+  config_set('colorbox.settings', 'colorbox_restrict_data_attributes', 1);
 }
 
 /**
@@ -37,6 +39,16 @@ function colorbox_requirements($phase) {
   if ($phase == 'runtime') {
     $t = get_t();
 
+    if (!config_get('colorbox.settings', 'colorbox_restrict_data_attributes')) {
+      $requirements['colorbox_restrict_data_attributes'] = array(
+        'title' => $t('Colorbox data attributes'),
+        'value' => $t('Not restricted'),
+        'severity' => REQUIREMENT_WARNING,
+        'description' => $t('People who can add links with data-cbox-* attributes, for example in Filtered text, can run script when a visitor opens a link in Colorbox. Enable "Restrict data attributes" under Advanced settings on the <a href="@url">Colorbox settings page</a>.', array(
+          '@url' => url('admin/config/media/colorbox'),
+        )),
+      );
+    }
     if (!config_get('colorbox.settings', 'colorbox_img_attrs_allowlist')) {
       $requirements['colorbox_img_attrs_allowlist'] = array(
         'title' => $t('Colorbox image attributes'),
@@ -158,5 +170,12 @@ function colorbox_update_1000() {
 function colorbox_update_1001() {
   cache_clear_all('*', 'cache_page', TRUE);
 
-  return t('Colorbox now encodes the image alt and title. The page and block caches were cleared. Please purge any reverse proxy or CDN caches for this site. You should enable the new "Restrict image attributes" setting under Advanced settings at admin/config/media/colorbox.');
+  return t('Colorbox now encodes the image alt and title attribute values. The page cache was cleared. Please purge any reverse proxy or CDN caches for this site. You should enable the new "Restrict image attributes" setting under <a href="!url">Advanced settings</a>.', array('!url' => url('admin/config/media/colorbox')));
+}
+
+/**
+ * Add the "Restrict data attributes" setting, off for existing sites.
+ */
+function colorbox_update_1002() {
+  return t('Colorbox can now sanitize the data-cbox-* attributes of Colorbox links. You should enable the new "Restrict data attributes" setting under <a href="!url">Advanced settings</a>.', array('!url' => url('admin/config/media/colorbox')));
 }
