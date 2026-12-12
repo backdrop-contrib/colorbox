@@ -1,0 +1,105 @@
+<?php
+/**
+ * @file
+ * Verifies the data-cbox-img-attrs JSON and the image attribute allowlist.
+ */
+class ColorboxImgAttrsJsonTestCase extends BackdropWebTestCase {
+
+  protected $profile = 'standard';
+
+  protected function setUp() {
+    parent::setUp('colorbox');
+
+    $instance = field_info_instance('node', 'field_image', 'post');
+    $instance['display']['default']['type'] = 'colorbox';
+    $instance['display']['default']['module'] = 'colorbox';
+    $instance['display']['default']['settings'] = array(
+      'colorbox_node_style' => '',
+      'colorbox_node_style_first' => '',
+      'colorbox_image_style' => '',
+      'colorbox_gallery' => 'post',
+      'colorbox_gallery_custom' => '',
+      'colorbox_caption' => 'auto',
+      'colorbox_caption_custom' => '',
+      'colorbox_multivalue_index' => NULL,
+    );
+    field_update_instance($instance);
+  }
+
+  /**
+   * Creates an post with an image and returns its data-cbox-img-attrs.
+   */
+  protected function getImgAttrs($alt, $title) {
+    $images = $this->backdropGetTestFiles('image');
+    $file = entity_create('file', array(
+      'uid' => 1,
+      'filename' => $images[0]->filename,
+      'filemime' => file_get_mimetype($images[0]->uri),
+      'uri' => $images[0]->uri,
+      'status' => FILE_STATUS_PERMANENT,
+    ));
+    $file->save();
+    $node = $this->backdropCreateNode(array(
+      'type' => 'post',
+      'field_image' => array(
+        LANGUAGE_NONE => array(
+          array('fid' => $file->fid, 'alt' => $alt, 'title' => $title),
+        ),
+      ),
+    ));
+
+    $this->backdropGet('node/' . $node->nid);
+    $links = $this->xpath('//a[contains(@class, "colorbox") and @data-cbox-img-attrs]');
+    $this->assertEqual(count($links), 1, 'The Colorbox link carries data-cbox-img-attrs.');
+    return $links ? json_decode((string) $links[0]['data-cbox-img-attrs'], TRUE) : NULL;
+  }
+
+  /**
+   * Quotes in the alt and title must not add keys to the JSON object.
+   */
+  public function testImgAttrsJsonEncoding() {
+    $alt = 'x", "innerHTML": "<img src=x onerror=alert(1)>';
+    $title = 'y", "onload": "alert(2)';
+    $attrs = $this->getImgAttrs($alt, $title);
+    $this->assertIdentical($attrs, array('title' => $title, 'alt' => $alt), 'data-cbox-img-attrs decodes to exactly the image title and alt.');
+  }
+
+  /**
+   * A backslash in the alt must not break the JSON value.
+   */
+  public function testImgAttrsBackslash() {
+    $alt = 'C:\\path\\';
+    $attrs = $this->getImgAttrs($alt, 'plain title');
+    $this->assertIdentical($attrs, array('title' => 'plain title', 'alt' => $alt), 'data-cbox-img-attrs keeps backslashes in the alt.');
+  }
+
+  /**
+   * The allowlist is on for new installations and warns when it is off.
+   */
+  public function testImgAttrsAllowlistSetting() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access site reports'));
+    $this->backdropLogin($admin);
+
+    $this->backdropGet('node');
+    $this->assertIdentical($this->backdropSettings['colorbox']['imgAttrsAllowlist'], TRUE, 'The image attribute allowlist is on after a new installation.');
+    $this->backdropGet('admin/reports/status');
+    $this->assertNoText('Colorbox image attributes', 'No status report warning while the allowlist is on.');
+
+    // Emulate an existing site that updated without opting in.
+    config_clear('colorbox.settings', 'colorbox_img_attrs_allowlist');
+    $this->backdropGet('node');
+    $this->assertIdentical($this->backdropSettings['colorbox']['imgAttrsAllowlist'], FALSE, 'The image attribute allowlist is off for existing sites.');
+    $this->backdropGet('admin/reports/status');
+    $this->assertText('Colorbox image attributes', 'The status report warns while the allowlist is off.');
+
+    cache_set('colorbox_test', 'cached page', 'cache_page');
+    $this->backdropPost('admin/config/media/colorbox', array('colorbox_img_attrs_allowlist' => 1), t('Save configuration'));
+    $this->assertFalse(cache_get('colorbox_test', 'cache_page'), 'Changing the image attribute allowlist clears the page cache.');
+    $this->backdropGet('node');
+    $this->assertIdentical($this->backdropSettings['colorbox']['imgAttrsAllowlist'], TRUE, 'The image attribute allowlist can be turned on in the settings.');
+
+    cache_set('colorbox_test', 'cached page', 'cache_page');
+    $this->backdropPost('admin/config/media/colorbox', array(), t('Save configuration'));
+    $this->assertTrue(cache_get('colorbox_test', 'cache_page'), 'Saving the settings without changing the allowlist keeps the page cache.');
+  }
+}

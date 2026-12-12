@@ -218,10 +218,15 @@ function _colorbox_doheader() {
       'maxWidth' => '98%',
       'maxHeight' => '98%',
       'fixed' => TRUE,
-      'mobiledetect' => config_get('colorbox.settings', 'colorbox_mobile_detect') ? TRUE : FALSE,
-      'mobiledevicewidth' => config_get('colorbox.settings', 'colorbox_mobile_device_width'),
+      'mobiledetect' => $config->get('colorbox_mobile_detect') ? TRUE : FALSE,
+      'mobiledevicewidth' => $config->get('colorbox_mobile_device_width'),
     );
   }
+
+  // Restrict data-cbox-img-attrs to plain image attributes. On by default for
+  // new installations, existing sites opt in on the settings page.
+  $js_settings['imgAttrsAllowlist'] = (bool) $config->get('colorbox_img_attrs_allowlist');
+
 
   // Determine URL path to public files.
   $file_public_path = config_get('system.core', 'file_public_path');
@@ -229,7 +234,7 @@ function _colorbox_doheader() {
   $js_settings['specificPagesDefaultValue'] = "admin*\nimagebrowser*\nimg_assist*\nimce*\nnode/add/*\nnode/*/edit\nprint/*\nprintpdf/*\nsystem/ajax\nsystem/ajax/*";
 
   $path = backdrop_get_path('module', 'colorbox');
-  $style = config_get('colorbox.settings', 'colorbox_style');
+  $style = $config->get('colorbox_style');
 
   // Give other modules the possibility to override Colorbox settings and style.
   $data = &$js_settings;

@@ -327,6 +327,13 @@ function colorbox_admin_settings() {
     '#default_value' => config_get('colorbox.settings', 'colorbox_unique_token'),
     '#description' => t('If On (default), Colorbox will add a unique per-request token to the gallery id to avoid images being added manually to galleries. The token was added as a security fix but some see the old behavoiur as an feature and this settings makes it possible to remove the token.'),
   );
+  $form['colorbox_advanced_settings']['colorbox_img_attrs_allowlist'] = array(
+    '#type' => 'radios',
+    '#title' => t('Restrict image attributes'),
+    '#options' => array(1 => t('On'), 0 => t('Off')),
+    '#default_value' => variable_get('colorbox_img_attrs_allowlist', 0),
+    '#description' => t('If On, the data-cbox-img-attrs attribute of Colorbox links may only set plain image attributes (alt, title, width, height, loading, decoding, referrerpolicy, usemap, longdesc, role and aria-*). Other keys are dropped. If Off, any image property may be set except innerHTML and outerHTML. On is recommended for security and is the default for new installations. Changing this setting clears the page cache; also purge any reverse proxy or CDN cache.'),
+  );
   $form['colorbox_advanced_settings']['colorbox_mobile_detect'] = array(
     '#type' => 'radios',
     '#title' => t('Mobile detection'),
@@ -408,27 +415,27 @@ function colorbox_admin_settings() {
     '#default_value' => config_get('colorbox.settings', 'colorbox_compression_type'),
   );
 
-  // Add a submit handler.
+  $form = system_settings_form($form);
   $form['#submit'][] = 'colorbox_admin_settings_submit';
-  // Add a submit button.
-  $form['actions']['#type'] = 'actions';
-  $form['actions']['submit'] = array(
-    '#type' => 'submit',
-    '#value' => t('Save configuration'),
-  );
-
   return $form;
 }
 
 /**
  * Form submission handler for colorbox_admin_settings().
+ *
+ * Cached pages hold the imgAttrsAllowlist JavaScript setting, so clear them
+ * when it changes.
  */
 function colorbox_admin_settings_submit($form, &$form_state) {
   $config = config('colorbox.settings');
   foreach ($form_state['values'] as $key => $value) {
     $config->set($key, $value);
   }
-
   $config->save();
   backdrop_set_message(t('The configuration options have been saved.'));
+
+  $element = $form['colorbox_advanced_settings']['colorbox_img_attrs_allowlist'];
+  if ((int) $form_state['values']['colorbox_img_attrs_allowlist'] !== (int) $element['#default_value']) {
+    cache_clear_all('*', 'cache_page', TRUE);
+  }
 }
